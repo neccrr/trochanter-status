@@ -932,7 +932,7 @@ async function timedFetch(
   url: string,
   options: RequestInit = {},
   timeoutMs = 3500
-): Promise<{ ok: boolean; status: number; latencyMs: number }> {
+): Promise<{ ok: boolean; status: number; latencyMs: number; body: unknown }> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   const start = performance.now();
@@ -940,10 +940,32 @@ async function timedFetch(
   try {
     const res = await fetch(url, { ...options, signal: controller.signal });
     const latencyMs = Math.max(1, Math.round(performance.now() - start));
-    return { ok: res.ok, status: res.status, latencyMs };
+    const body = (res.headers.get('content-type') ?? '').includes('application/json')
+      ? await res.json().catch(() => null)
+      : null;
+    return { ok: res.ok, status: res.status, latencyMs, body };
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+/**
+ * Probes an Edge Function through this site's own /api/edge-ping, which sends the request server-side.
+ * Never call the Edge Functions from the browser: Blackwall rejects this site's origin as bad_origin
+ * and auto-blocks the visitor's IP. Resolves null when the server has no URL set for that function.
+ */
+async function edgePing(
+  fn: 'ai-chat' | 'material-sync'
+): Promise<{ ok: boolean; status: number; latencyMs: number } | null> {
+  const base = (import.meta.env.VITE_EDGE_PING_URL as string | undefined) || '/api/edge-ping';
+  const r = await timedFetch(`${base}?fn=${fn}`, { method: 'GET' }, 6500);
+  if (r.status === 404) return null;
+  const body = r.body as { upstreamStatus?: number | null; latencyMs?: number } | null;
+  return {
+    ok: r.ok,
+    status: body?.upstreamStatus ?? r.status,
+    latencyMs: Math.max(1, Math.round(body?.latencyMs ?? r.latencyMs)),
+  };
 }
 
 /**
@@ -961,8 +983,6 @@ export async function runLiveProbes(): Promise<Record<string, ProbeResult>> {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
   const blackwallUrl = import.meta.env.VITE_BLACKWALL_PING_URL as string | undefined;
-  const aiChatUrl = import.meta.env.VITE_AI_CHAT_HEALTH_URL as string | undefined;
-  const materiSyncUrl = import.meta.env.VITE_MATERI_SYNC_STATUS_URL as string | undefined;
 
   const tasks: Promise<void>[] = [];
 
@@ -1025,61 +1045,59 @@ export async function runLiveProbes(): Promise<Record<string, ProbeResult>> {
     );
   }
 
-  if (aiChatUrl) {
-    tasks.push(
-      timedFetch(aiChatUrl, { method: 'OPTIONS' })
-        .then((r) => {
-          results['ai-chat-edge'] = {
-            componentId: 'ai-chat-edge',
-            ok: r.ok,
-            latencyMs: r.latencyMs,
-            httpCode: `${r.status} ${r.ok ? 'OK' : 'WARN'}`,
-            status: !r.ok ? 'major_outage' : r.latencyMs > 1000 ? 'degraded' : 'operational',
-            source: 'live',
-            checkedAt,
-          };
-        })
-        .catch(() => {
-          results['ai-chat-edge'] = {
-            componentId: 'ai-chat-edge',
-            ok: false,
-            latencyMs: 0,
-            httpCode: 'ERR',
-            status: 'major_outage',
-            source: 'live',
-            checkedAt,
-          };
-        })
-    );
-  }
+  tasks.push(
+    edgePing('ai-chat')
+      .then((r) => {
+        if (!r) return;
+        results['ai-chat-edge'] = {
+          componentId: 'ai-chat-edge',
+          ok: r.ok,
+          latencyMs: r.latencyMs,
+          httpCode: `${r.status} ${r.ok ? 'OK' : 'WARN'}`,
+          status: !r.ok ? 'major_outage' : r.latencyMs > 1000 ? 'degraded' : 'operational',
+          source: 'live',
+          checkedAt,
+        };
+      })
+      .catch(() => {
+        results['ai-chat-edge'] = {
+          componentId: 'ai-chat-edge',
+          ok: false,
+          latencyMs: 0,
+          httpCode: 'ERR',
+          status: 'major_outage',
+          source: 'live',
+          checkedAt,
+        };
+      })
+  );
 
-  if (materiSyncUrl) {
-    tasks.push(
-      timedFetch(materiSyncUrl, { method: 'OPTIONS' })
-        .then((r) => {
-          results['materi-sync-edge'] = {
-            componentId: 'materi-sync-edge',
-            ok: r.ok,
-            latencyMs: r.latencyMs,
-            httpCode: `${r.status} ${r.ok ? 'OK' : 'WARN'}`,
-            status: !r.ok ? 'partial_outage' : 'operational',
-            source: 'live',
-            checkedAt,
-          };
-        })
-        .catch(() => {
-          results['materi-sync-edge'] = {
-            componentId: 'materi-sync-edge',
-            ok: false,
-            latencyMs: 0,
-            httpCode: 'ERR',
-            status: 'partial_outage',
-            source: 'live',
-            checkedAt,
-          };
-        })
-    );
-  }
+  tasks.push(
+    edgePing('material-sync')
+      .then((r) => {
+        if (!r) return;
+        results['materi-sync-edge'] = {
+          componentId: 'materi-sync-edge',
+          ok: r.ok,
+          latencyMs: r.latencyMs,
+          httpCode: `${r.status} ${r.ok ? 'OK' : 'WARN'}`,
+          status: !r.ok ? 'partial_outage' : 'operational',
+          source: 'live',
+          checkedAt,
+        };
+      })
+      .catch(() => {
+        results['materi-sync-edge'] = {
+          componentId: 'materi-sync-edge',
+          ok: false,
+          latencyMs: 0,
+          httpCode: 'ERR',
+          status: 'partial_outage',
+          source: 'live',
+          checkedAt,
+        };
+      })
+  );
 
   await Promise.all(tasks);
   return results;
