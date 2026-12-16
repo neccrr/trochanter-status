@@ -24,3 +24,14 @@ Copy `.env.example` to `.env` and set `VITE_ENABLE_LIVE_PROBES=true` alongside y
 - `VITE_BLACKWALL_PING_URL`
 - `VITE_AI_CHAT_HEALTH_URL`
 - `VITE_MATERI_SYNC_STATUS_URL`
+
+## Deploying on Vercel
+
+The repo deploys as a Vite static site (`vercel.json`) plus one serverless function, `api/ping.js`.
+Browsers can't probe the PenPro app directly because it sends no CORS headers, so the page calls
+`/api/ping`, which checks `PENPRO_APP_URL` (default `https://pendik26.vercel.app/`) server-side.
+
+Set these on the Vercel project: `VITE_ENABLE_LIVE_PROBES=true`, `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_ANON_KEY`, `VITE_BLACKWALL_PING_URL=/api/ping`, `VITE_AI_CHAT_HEALTH_URL`,
+`VITE_MATERI_SYNC_STATUS_URL` and `PENPRO_APP_URL`. `VITE_*` values are baked in at build time,
+so redeploy after changing them.
