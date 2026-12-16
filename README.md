@@ -9,6 +9,34 @@ A production-ready status and telemetry web application combining **GitHub Statu
 4. **Practice & Virtual Labs** — Practice Packs & Attempt Engine (`Practice.tsx`/`attempt.ts`), Virtual Lab & Anatomy Atlas (`VirtualLab.tsx`/`Atlas.tsx`), Skills Lab & Session Checklists (`SkillsLab.tsx`/`SkillsSession.tsx`), Histology Atlas & Marker Editor (`Histology.tsx`/`HistologyEdit.tsx`)
 5. **Admin & Pendik Operations** — Admin Dashboard & Sync Trigger (`Admin.tsx`), User Manager RPCs (`UserManager.tsx`), Docs Import Parser & Review Pipeline (`parse.ts`/`review.ts`)
 
+## Where the data comes from
+
+Everything on the page is real. Nothing is simulated.
+
+- **Current status** of each component comes from `api/status.js`, which checks it from the server on every refresh:
+
+  | Component | Check |
+  | --- | --- |
+  | Web App Shell, Course Scroll | `GET` of the PenPro app (Course Scroll ships inside the app bundle) |
+  | Virtual Lab & Anatomy Atlas | `HEAD /atlas/atlas.json` on the app + a read of `atlas_type_progress` |
+  | Supabase Database & RPC | round trip of the `status_checks()` RPC |
+  | Blackwall Session Guard | Blackwall mode: Lockdown, failsafe, cron heartbeat |
+  | ai-chat, materi-sync | CORS preflight (`OPTIONS`) of the Edge Function: no AI call, no sync |
+  | Google Drive Sync Upstream | the latest finished Materi sync run (error, unreadable sources, age) |
+  | Schedule, User Manager | a table read + preflight of `calendar-feed` / `admin-create-user` |
+  | Materials, Practice, Skills Lab, Histology, Admin, Docs Import | one timed read of the table each one depends on |
+
+- **History** (latency charts, 90-day bars, uptime %, incidents) comes from PenPro's database through
+  `status_summary()`: the stored probe results, `ai_usage` (AI calls, error rate, answer time), `material_sync_runs`
+  (sync duration, failed runs) and Blackwall's `lockdown_on` / `lockdown_off` events. Only aggregates and times are
+  returned: no user ids, IPs, names or error text. The SQL lives in penpro-app,
+  `supabase/migrations/20261217010000_status_page.sql`.
+- Days or buckets without stored data are shown as "no data", never filled in.
+
+Probes run on the server, never in the visitor's browser: PenPro's Blackwall only accepts origins listed in
+`BLACKWALL_ORIGINS`, so a browser probe from this site is logged as `bad_origin` and the visitor's IP gets auto-blocked.
+A server-side request has no Origin header and passes.
+
 ## Quick Start
 
 ```bash
@@ -16,28 +44,13 @@ npm install
 npm run dev
 ```
 
-## Live Probes Configuration
-
-Copy `.env.example` to `.env` and set `VITE_ENABLE_LIVE_PROBES=true` alongside your target endpoints:
-
-- `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`
-- `VITE_BLACKWALL_PING_URL`
-- `AI_CHAT_HEALTH_URL` / `MATERI_SYNC_STATUS_URL` (server-only, read by `api/edge-ping.js`)
+`npm run dev` serves only the page. The `/api/status` function needs `vercel dev` (or a deployment) to run.
 
 ## Deploying on Vercel
 
-The repo deploys as a Vite static site (`vercel.json`) plus two serverless functions, `api/ping.js` and `api/edge-ping.js`.
-Browsers can't probe the PenPro app directly because it sends no CORS headers, so the page calls
-`/api/ping`, which checks `PENPRO_APP_URL` (default `https://pendik26.vercel.app/`) server-side.
-
-The `ai-chat` and `material-sync` Edge Functions are probed the same way, through
-`/api/edge-ping?fn=ai-chat|material-sync`. Never point the browser at them directly: PenPro's
-Blackwall only accepts origins listed in `BLACKWALL_ORIGINS`, so a browser probe from this site is
-logged as `bad_origin` and the visitor's IP gets auto-blocked. A server-side request has no Origin
-header and passes. The probe sends only a CORS preflight (`OPTIONS`), so no AI call or sync runs.
-
-Set these on the Vercel project: `VITE_ENABLE_LIVE_PROBES=true`, `VITE_SUPABASE_URL`,
-`VITE_SUPABASE_ANON_KEY`, `VITE_BLACKWALL_PING_URL=/api/ping`, `AI_CHAT_HEALTH_URL`,
-`MATERI_SYNC_STATUS_URL` and `PENPRO_APP_URL`. The old `VITE_AI_CHAT_HEALTH_URL` and
-`VITE_MATERI_SYNC_STATUS_URL` names still work as a fallback for `api/edge-ping.js`. `VITE_*` values
-are baked in at build time, so redeploy after changing them.
+1. Run `supabase/migrations/20261217010000_status_page.sql` from penpro-app in PenPro's SQL Editor.
+2. In the same editor, set the ingest key: `select public.status_set_ingest_key('<a random 32+ character key>');`
+3. On this Vercel project set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PENPRO_APP_URL` and `STATUS_INGEST_KEY`
+   (same key as step 2). See `.env.example`.
+4. The `Record status` GitHub Actions workflow calls `/api/status` every 10 minutes so history keeps filling when nobody
+   has the page open. Set the repository variable `STATUS_URL` if the site is not at https://trochanter-status.vercel.app.

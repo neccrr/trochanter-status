@@ -187,7 +187,7 @@ function ComponentRow({
             {component.httpCode}
           </span>
           <span className="font-mono-tabular text-[12px] text-[#CCCCDC] min-w-[54px] text-right">
-            {component.latencyMs === 0 ? 'ERR' : `${component.latencyMs} ms`}
+            {component.latencyMs == null ? '—' : `${component.latencyMs} ms`}
           </span>
           <span
             className="font-mono-tabular text-[11px] font-semibold min-w-[66px] text-right"
@@ -207,12 +207,13 @@ function ComponentRow({
         >
           {component.history90d.map((day, idx) => {
             const barMeta = STATUS_META[day.status];
+            const barColor = day.hasData ? barMeta.color : '#2C3235';
             const isHovered = hoveredBar?.index === idx;
             return (
               <button
                 key={day.date}
                 type="button"
-                aria-label={`${component.name} ${day.date}: ${day.uptimePct}% uptime`}
+                aria-label={`${component.name} ${day.date}: ${day.hasData ? `${day.uptimePct}% uptime` : 'no data'}`}
                 onMouseEnter={() => onHoverBar(day, idx)}
                 onFocus={() => onHoverBar(day, idx)}
                 onBlur={onLeaveBar}
@@ -220,8 +221,8 @@ function ComponentRow({
                   isHovered ? 'scale-y-115 brightness-125 ring-1 ring-[#F0F2F5]/60' : 'hover:brightness-125'
                 }`}
                 style={{
-                  backgroundColor: barMeta.color,
-                  opacity: day.status === 'operational' ? 0.85 : 1,
+                  backgroundColor: barColor,
+                  opacity: day.hasData && day.status === 'operational' ? 0.85 : 1,
                 }}
               />
             );
@@ -249,24 +250,28 @@ function ComponentRow({
               <span
                 className="font-mono-tabular text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px]"
                 style={{
-                  color: STATUS_META[hoveredBar.entry.status].color,
-                  backgroundColor: `${STATUS_META[hoveredBar.entry.status].color}1F`,
+                  color: hoveredBar.entry.hasData ? STATUS_META[hoveredBar.entry.status].color : '#8E8E9E',
+                  backgroundColor: `${hoveredBar.entry.hasData ? STATUS_META[hoveredBar.entry.status].color : '#8E8E9E'}1F`,
                 }}
               >
-                {STATUS_META[hoveredBar.entry.status].label}
+                {hoveredBar.entry.hasData ? STATUS_META[hoveredBar.entry.status].label : 'No data'}
               </span>
             </div>
             <div className="flex items-center justify-between text-[11px]">
               <span className="text-[#8E8E9E]">Uptime</span>
               <span className="font-mono-tabular text-[#F0F2F5] font-medium">
-                {hoveredBar.entry.uptimePct.toFixed(2)}%
+                {hoveredBar.entry.uptimePct == null ? '—' : `${hoveredBar.entry.uptimePct.toFixed(2)}%`}
               </span>
             </div>
             <div className="flex items-center justify-between text-[11px] mt-0.5">
               <span className="text-[#8E8E9E]">Downtime</span>
               <span className="font-mono-tabular text-[#CCCCDC]">
-                {hoveredBar.entry.downtimeMinutes}m
+                {hoveredBar.entry.downtimeMinutes == null ? '—' : `≈${hoveredBar.entry.downtimeMinutes}m`}
               </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px] mt-0.5">
+              <span className="text-[#8E8E9E]">Checks stored</span>
+              <span className="font-mono-tabular text-[#CCCCDC]">{hoveredBar.entry.samples}</span>
             </div>
             {hoveredBar.entry.incidentTitle && (
               <div className="mt-1.5 pt-1.5 border-t border-[#2C3235] text-[11px] text-[#CCCCDC] leading-snug">
@@ -280,7 +285,9 @@ function ComponentRow({
         {/* Footer 90d SLA Labels */}
         <div className="flex items-center justify-between text-[10px] text-[#8E8E9E] mt-1 font-mono-tabular">
           <span>90 days ago</span>
-          <span className="text-[#CCCCDC]">{component.sla90d.toFixed(2)}% uptime</span>
+          <span className="text-[#CCCCDC]">
+            {component.sla90d == null ? 'no history yet' : `${component.sla90d.toFixed(2)}% uptime`}
+          </span>
           <span>Today</span>
         </div>
       </div>

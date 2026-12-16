@@ -23,7 +23,7 @@ type LatencySeriesKey =
   | 'supabaseP50'
   | 'supabaseP95'
   | 'supabaseP99'
-  | 'blackwallP95'
+  | 'webP95'
   | 'aiChatP95';
 
 const LATENCY_SERIES: {
@@ -35,8 +35,8 @@ const LATENCY_SERIES: {
   { key: 'supabaseP50', label: 'Supabase p50', color: '#73BF69' },
   { key: 'supabaseP95', label: 'Supabase p95', color: '#5794F2' },
   { key: 'supabaseP99', label: 'Supabase p99', color: '#FADE2A', dashed: true },
-  { key: 'blackwallP95', label: 'Blackwall p95', color: '#B877D9' },
-  { key: 'aiChatP95', label: 'ai-chat p95', color: '#FF9830' },
+  { key: 'webP95', label: 'Web app p95', color: '#B877D9' },
+  { key: 'aiChatP95', label: 'AI answer p95 (right axis, s)', color: '#FF9830' },
 ];
 
 export function TelemetryGrid({ snapshot, timeRange }: TelemetryGridProps) {
@@ -44,7 +44,7 @@ export function TelemetryGrid({ snapshot, timeRange }: TelemetryGridProps) {
     supabaseP50: true,
     supabaseP95: true,
     supabaseP99: true,
-    blackwallP95: true,
+    webP95: true,
     aiChatP95: true,
   });
 
@@ -61,7 +61,7 @@ export function TelemetryGrid({ snapshot, timeRange }: TelemetryGridProps) {
         className="xl:col-span-6"
         rightSlot={
           <span className="text-[11px] text-[#8E8E9E] hidden sm:inline">
-            Supabase · Blackwall · ai-chat
+            Stored probes · ai_usage
           </span>
         }
       >
@@ -103,10 +103,19 @@ export function TelemetryGrid({ snapshot, timeRange }: TelemetryGridProps) {
                 minTickGap={24}
               />
               <YAxis
+                yAxisId="ms"
                 stroke="#6E7180"
                 tick={{ fill: '#8E8E9E', fontSize: 10, fontFamily: 'JetBrains Mono' }}
                 tickLine={false}
                 unit="ms"
+              />
+              <YAxis
+                yAxisId="ai"
+                orientation="right"
+                stroke="#6E7180"
+                tick={{ fill: '#8E8E9E', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                tickLine={false}
+                tickFormatter={(v: number) => `${Math.round(v / 1000)}s`}
               />
               <Tooltip
                 contentStyle={{
@@ -118,16 +127,18 @@ export function TelemetryGrid({ snapshot, timeRange }: TelemetryGridProps) {
                   color: '#CCCCDC',
                 }}
                 labelStyle={{ color: '#F0F2F5', fontWeight: 600, marginBottom: 4 }}
-                formatter={(value: number, name: string) => [`${value} ms`, name]}
+                formatter={(value: number, name: string) => [value == null ? 'no data' : `${value} ms`, name]}
               />
               {LATENCY_SERIES.map((s) =>
                 visibleSeries[s.key] ? (
                   <Line
                     key={s.key}
                     type="monotone"
+                    yAxisId={s.key === 'aiChatP95' ? 'ai' : 'ms'}
                     dataKey={s.key}
                     name={s.label}
                     stroke={s.color}
+                    connectNulls={false}
                     strokeWidth={1.75}
                     strokeDasharray={s.dashed ? '4 3' : undefined}
                     dot={false}
@@ -148,13 +159,13 @@ export function TelemetryGrid({ snapshot, timeRange }: TelemetryGridProps) {
         className="xl:col-span-6"
         rightSlot={
           <span className="text-[11px] text-[#8E8E9E] hidden sm:inline">
-            ai-chat · materi-sync
+            ai_usage · material_sync_runs
           </span>
         }
       >
         <div className="flex items-center gap-3 flex-wrap mb-2.5 text-[10px] font-mono-tabular text-[#8E8E9E]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-[1px] bg-[#5794F2]/75" /> ai-chat invocations
+            <span className="w-2 h-2 rounded-[1px] bg-[#5794F2]/75" /> AI calls
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-0.5 bg-[#F2495C]" /> error rate (%)
@@ -204,7 +215,7 @@ export function TelemetryGrid({ snapshot, timeRange }: TelemetryGridProps) {
               <Bar
                 yAxisId="left"
                 dataKey="aiInvocations"
-                name="ai-chat invocations"
+                name="AI calls"
                 fill="#5794F2"
                 fillOpacity={0.55}
                 radius={[2, 2, 0, 0]}
@@ -214,7 +225,7 @@ export function TelemetryGrid({ snapshot, timeRange }: TelemetryGridProps) {
                 yAxisId="right"
                 type="monotone"
                 dataKey="aiErrorRate"
-                name="ai-chat error %"
+                name="AI error %"
                 stroke="#F2495C"
                 strokeWidth={2}
                 dot={false}
@@ -227,7 +238,8 @@ export function TelemetryGrid({ snapshot, timeRange }: TelemetryGridProps) {
                 name="materi-sync duration (s)"
                 stroke="#73BF69"
                 strokeWidth={1.75}
-                dot={false}
+                connectNulls
+                dot={{ r: 2.5, fill: '#73BF69', strokeWidth: 0 }}
                 isAnimationActive={false}
               />
             </ComposedChart>

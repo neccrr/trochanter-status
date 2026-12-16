@@ -1,4 +1,4 @@
-import { Activity, Bell, Clock, RefreshCw } from 'lucide-react';
+import { Activity, Clock, RefreshCw } from 'lucide-react';
 import type { RefreshInterval, TimeRange } from '../services/statusService';
 
 interface TopControlsBarProps {
@@ -9,8 +9,7 @@ interface TopControlsBarProps {
   onManualRefresh: () => void;
   isRefreshing: boolean;
   lastUpdated: string;
-  liveProbesEnabled: boolean;
-  onOpenSubscribe: () => void;
+  recording: boolean;
 }
 
 const TIME_RANGES: TimeRange[] = ['1h', '6h', '24h', '7d', '90d'];
@@ -30,8 +29,7 @@ export function TopControlsBar({
   onManualRefresh,
   isRefreshing,
   lastUpdated,
-  liveProbesEnabled,
-  onOpenSubscribe,
+  recording,
 }: TopControlsBarProps) {
   return (
     <header className="bg-[#111217] border-b border-[#2C3235]">
@@ -51,17 +49,13 @@ export function TopControlsBar({
             <span
               className="hidden md:inline-flex items-center gap-1.5 font-mono-tabular text-[11px] px-2 py-0.5 rounded-[4px] bg-[#181B1F] border border-[#2C3235] text-[#8E8E9E]"
               title={
-                liveProbesEnabled
-                  ? 'Live HTTP/RPC probes enabled via VITE_ENABLE_LIVE_PROBES'
-                  : 'Baseline simulated telemetry mode (set VITE_ENABLE_LIVE_PROBES=true for live endpoints)'
+                recording
+                  ? 'Live server-side probes; results are stored every 5 minutes for the history charts'
+                  : 'Live server-side probes; history is not being stored (STATUS_INGEST_KEY is not set)'
               }
             >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  liveProbesEnabled ? 'bg-[#5794F2]' : 'bg-[#73BF69]'
-                }`}
-              />
-              {liveProbesEnabled ? 'Live Probes' : 'penpro-app'}
+              <span className={`w-1.5 h-1.5 rounded-full ${recording ? 'bg-[#73BF69]' : 'bg-[#FADE2A]'}`} />
+              {recording ? 'Live · recording' : 'Live · not recording'}
             </span>
           </div>
         </div>
@@ -127,15 +121,6 @@ export function TopControlsBar({
             <span className="font-mono-tabular text-[12px] text-[#F0F2F5]">{lastUpdated}</span>
           </div>
 
-          {/* Subscribe CTA */}
-          <button
-            type="button"
-            onClick={onOpenSubscribe}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#5794F2]/15 hover:bg-[#5794F2]/25 border border-[#5794F2]/50 text-[#F0F2F5] text-[12px] font-medium transition-colors cursor-pointer"
-          >
-            <Bell className="w-3.5 h-3.5 text-[#5794F2]" />
-            <span>Subscribe to Updates</span>
-          </button>
         </div>
       </div>
     </header>

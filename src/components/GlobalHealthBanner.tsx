@@ -29,9 +29,9 @@ export function GlobalHealthBanner({ snapshot }: GlobalHealthBannerProps) {
           : AlertTriangle;
 
   const supabaseColor =
-    stats.supabaseP95Ms > 200 ? '#FADE2A' : '#73BF69';
-  const aiColor =
-    stats.aiChatLatencyMs > 1000 ? '#F2495C' : stats.aiChatLatencyMs > 600 ? '#FADE2A' : '#5794F2';
+    stats.supabaseP95Ms == null ? '#8E8E9E' : stats.supabaseP95Ms > 200 ? '#FADE2A' : '#73BF69';
+  const ai = stats.aiChatLatencyMs;
+  const aiColor = ai == null ? '#8E8E9E' : ai > 20000 ? '#F2495C' : ai > 10000 ? '#FADE2A' : '#5794F2';
   const syncColor = stats.lastMateriSyncSuccess ? '#73BF69' : '#FF9830';
 
   return (
@@ -73,9 +73,9 @@ export function GlobalHealthBanner({ snapshot }: GlobalHealthBannerProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {/* Card 1: 90-Day Global SLA */}
         <StatCard
-          label="90-Day Global SLA"
-          value={`${stats.globalSla90d.toFixed(2)}%`}
-          subtext="Target ≥ 99.90% across 16 services"
+          label="90-Day Uptime (all services)"
+          value={stats.globalSla90d == null ? '—' : `${stats.globalSla90d.toFixed(2)}%`}
+          subtext={stats.globalSla90d == null ? 'No probe history stored yet' : 'Share of stored checks that passed'}
           accentColor="#73BF69"
           sparkData={stats.slaSparkline}
           gradientId="sparkSla"
@@ -84,8 +84,8 @@ export function GlobalHealthBanner({ snapshot }: GlobalHealthBannerProps) {
         {/* Card 2: Supabase RPC p95 Latency */}
         <StatCard
           label="Supabase RPC p95 Latency"
-          value={`${stats.supabaseP95Ms} ms`}
-          subtext="supabase.ts — auth, attempt & user RPCs"
+          value={stats.supabaseP95Ms == null ? '—' : `${stats.supabaseP95Ms} ms`}
+          subtext="Round trip of the status_checks RPC"
           accentColor={supabaseColor}
           sparkData={stats.supabaseSparkline}
           gradientId="sparkSupa"
@@ -94,12 +94,8 @@ export function GlobalHealthBanner({ snapshot }: GlobalHealthBannerProps) {
         {/* Card 3: AI Edge Function Latency */}
         <StatCard
           label="AI Edge Function (ai-chat)"
-          value={
-            stats.aiChatLatencyMs >= 2500
-              ? 'TIMEOUT'
-              : `${stats.aiChatLatencyMs} ms`
-          }
-          subtext="supabase/functions/ai-chat p95"
+          value={ai == null ? '—' : `${(ai / 1000).toFixed(1)} s`}
+          subtext={`p95 answer time, last 24 h · ${stats.aiCalls24h} calls`}
           accentColor={aiColor}
           sparkData={stats.aiChatSparkline}
           gradientId="sparkAi"
@@ -109,7 +105,7 @@ export function GlobalHealthBanner({ snapshot }: GlobalHealthBannerProps) {
         <div className="bg-[#181B1F] border border-[#2C3235] rounded-[4px] p-3.5 flex flex-col justify-between min-h-[112px] relative overflow-hidden">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12px] font-medium text-[#8E8E9E]">
-              Last materi-sync Status
+              Materi sync (Google Drive)
             </span>
             <span
               className="font-mono-tabular text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] border"
@@ -129,7 +125,7 @@ export function GlobalHealthBanner({ snapshot }: GlobalHealthBannerProps) {
           </div>
           <div className="mt-1 flex items-end justify-between gap-2">
             <span className="text-[11px] text-[#8E8E9E] truncate">
-              Google Drive → materi-sync
+              Avg run time per bucket
             </span>
             <div className="w-24 h-8 shrink-0">
               <ResponsiveContainer width="100%" height="100%">

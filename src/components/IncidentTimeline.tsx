@@ -4,20 +4,22 @@ import { PanelChrome } from './PanelChrome';
 
 interface IncidentTimelineProps {
   incidents: Incident[];
+  showEmpty?: boolean;
 }
 
 function formatUtcTimestamp(iso: string): string {
   const d = new Date(iso);
-  return d.toLocaleString([], {
+  return d.toLocaleString('en-GB', {
+    timeZone: 'Asia/Jakarta',
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
-  });
+  }) + ' WIB';
 }
 
-export function IncidentTimeline({ incidents }: IncidentTimelineProps) {
+export function IncidentTimeline({ incidents, showEmpty = false }: IncidentTimelineProps) {
   const activeIncidents = incidents.filter((inc) => inc.active);
   const pastIncidents = incidents.filter((inc) => !inc.active);
 
@@ -27,7 +29,7 @@ export function IncidentTimeline({ incidents }: IncidentTimelineProps) {
       {activeIncidents.length > 0 && (
         <PanelChrome
           title="Active Incidents"
-          subtitle="Live cascading incident response"
+          subtitle="Detected by probes, Blackwall and Materi sync"
           status={activeIncidents[0].severity}
           badge={`${activeIncidents.length} Active`}
           bodyClassName="p-4 space-y-4"
@@ -39,10 +41,17 @@ export function IncidentTimeline({ incidents }: IncidentTimelineProps) {
       )}
 
       {/* Past Incidents Feed */}
+      {showEmpty && pastIncidents.length === 0 && (
+        <PanelChrome title="Incident Timeline" badge="90-Day Log" bodyClassName="p-4">
+          <p className="text-[12px] text-[#8E8E9E]">
+            No past incidents in the stored history (probe outages, Blackwall lockdowns, failed Materi sync runs).
+          </p>
+        </PanelChrome>
+      )}
       {pastIncidents.length > 0 && (
         <PanelChrome
-          title="Incident & Maintenance Timeline"
-          subtitle="Chronological history across PenPro services and external upstreams"
+          title="Incident Timeline"
+          subtitle="Probe outages, Blackwall lockdowns and failed Materi sync runs"
           badge="90-Day Log"
           bodyClassName="p-4 space-y-5 divide-y divide-[#2C3235]"
         >

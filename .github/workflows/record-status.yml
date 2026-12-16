@@ -1,0 +1,25 @@
+# Keeps the status history filled when nobody has the page open: calls /api/status every 10 minutes, which probes every
+# component and stores the result (the database keeps at most one set every 5 minutes). GitHub may start scheduled runs
+# late or skip some when it is busy, so gaps of 10-30 minutes in the history are normal.
+name: Record status
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call /api/status
+        env:
+          STATUS_URL: ${{ vars.STATUS_URL || 'https://trochanter-status.vercel.app' }}
+        run: |
+          # A unique query string skips the CDN cache, so the function really runs.
+          out=$(curl -sS --fail --max-time 60 "$STATUS_URL/api/status?range=1h&run=$GITHUB_RUN_ID")
+          echo "$out" | jq -c '{checked_at, recording, recorded, down: [.components | to_entries[] | select(.value.status != "operational") | .key]}'
+          echo "$out" | jq -e '.recording' > /dev/null || echo "::warning::STATUS_INGEST_KEY is not set on Vercel, so nothing is stored."
