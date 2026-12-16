@@ -1,7 +1,7 @@
 // Server-side liveness check for the PenPro app on Vercel.
-// The browser can't probe pendik-app.vercel.app directly (no CORS headers),
+// The browser can't probe pendik26.vercel.app directly (no CORS headers),
 // so the status page calls this same-origin function instead.
-const DEFAULT_TARGET = 'https://pendik-app.vercel.app/';
+const DEFAULT_TARGET = 'https://pendik26.vercel.app/';
 
 export async function GET() {
   const target = process.env.PENPRO_APP_URL || DEFAULT_TARGET;
