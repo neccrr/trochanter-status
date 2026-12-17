@@ -445,7 +445,7 @@ const COMPONENT_NAME = new Map(COMPONENT_SEEDS.map((s) => [s.id, s.name]));
 
 function incidentTitle(kind: 'probe' | 'lockdown' | 'sync', component: string, severity: ServiceStatus): string {
   if (kind === 'lockdown') return 'Blackwall Lockdown (Black ICE) active';
-  if (kind === 'sync') return 'Materi sync run ended with an error';
+  if (kind === 'sync') return 'Materi sync run stopped before finishing';
   const name = COMPONENT_NAME.get(component) ?? component;
   return `${name}: ${STATUS_META[severity].label.toLowerCase()} detected by probe`;
 }
@@ -462,7 +462,7 @@ function buildIncidents(summary: ApiSummary | null): Incident[] {
         ? 'Server-side probe from this status page.'
         : inc.kind === 'lockdown'
           ? 'Blackwall event log (lockdown_on / lockdown_off).'
-          : 'material_sync_runs: the run recorded an error.';
+          : 'material_sync_runs: the run stalled and was taken over, or a safety check stopped it.';
     const updates: IncidentUpdate[] = [];
     if (ended != null) {
       updates.push({ timestamp: inc.ended as string, phase: 'Resolved', message: 'Back to normal.' });
