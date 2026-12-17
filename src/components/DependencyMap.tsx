@@ -394,7 +394,7 @@ export function DependencyMap({ groups }: DependencyMapProps) {
         </div>
         <div className="font-mono-tabular text-[11px] text-[#CCCCDC] shrink-0">
           {selectedComponents[0]
-            ? selectedComponents[0].latencyMs === 0
+            ? selectedComponents[0].latencyMs == null
               ? '503 ERR'
               : `${selectedComponents[0].latencyMs} ms`
             : '—'}
